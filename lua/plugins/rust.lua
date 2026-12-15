@@ -1,17 +1,11 @@
--- Rustaceanvim: Advanced Rust tooling & LSP extensions (Neovim 0.12)
+-- Rustaceanvim: Advanced Rust tooling & LSP extensions (Neovim 0.13)
 
 return {
     {
         "mrcjkb/rustaceanvim",
-        version = "^5",
+        version = "^9",
         lazy = false,
         init = function()
-            local capabilities = vim.lsp.protocol.make_client_capabilities()
-            local has_blink, blink = pcall(require, "blink.cmp")
-            if has_blink then
-                capabilities = blink.get_lsp_capabilities(capabilities)
-            end
-
             -- Locate rust-analyzer executable
             local function get_rust_analyzer_cmd()
                 local ra_path = vim.fn.exepath("rust-analyzer")
@@ -26,116 +20,125 @@ return {
                 return { ra_path ~= "" and ra_path or "rust-analyzer" }
             end
 
-            vim.g.rustaceanvim = {
-                server = {
-                    cmd = get_rust_analyzer_cmd,
-                    capabilities = capabilities,
-                    on_attach = function(client, bufnr)
-                        local map = function(mode, lhs, rhs, desc)
-                            vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = "Rust: " .. desc })
-                        end
+            vim.g.rustaceanvim = function()
+                local capabilities = vim.lsp.protocol.make_client_capabilities()
+                local has_blink, blink = pcall(require, "blink.cmp")
+                if has_blink then
+                    capabilities = blink.get_lsp_capabilities(capabilities)
+                end
 
-                        -- Standard LSP Keymaps
-                        map("n", "gd", vim.lsp.buf.definition, "Go to definition")
-                        map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
-                        map("n", "gi", vim.lsp.buf.implementation, "Go to implementation")
-                        map("n", "gt", vim.lsp.buf.type_definition, "Go to type definition")
-                        map("n", "gr", vim.lsp.buf.references, "Find references")
-                        map("n", "K", function()
-                            vim.cmd.RustLsp({ "hover", "actions" })
-                        end, "Hover Actions & Documentation")
-                        map("i", "<C-k>", vim.lsp.buf.signature_help, "Signature help")
-                        map("n", "<leader>cr", vim.lsp.buf.rename, "Rename symbol")
+                return {
+                    server = {
+                        cmd = get_rust_analyzer_cmd,
+                        capabilities = capabilities,
+                        on_attach = function(client, bufnr)
+                            local map = function(mode, lhs, rhs, desc)
+                                vim.keymap.set(mode, lhs, rhs, { buf = bufnr, desc = "Rust: " .. desc })
+                            end
 
-                        -- Inlay Hints Toggle
-                        if client and client.server_capabilities and client.server_capabilities.inlayHintProvider then
-                            map("n", "<leader>ti", function()
-                                local current = vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr })
-                                vim.lsp.inlay_hint.enable(not current, { bufnr = bufnr })
-                                vim.notify("Inlay hints " .. (not current and "enabled" or "disabled"))
-                            end, "Toggle inlay hints")
-                        end
+                            -- Standard LSP Keymaps (grn/gra/grr/gri/grt/gO/<C-s> are built into Neovim)
+                            map("n", "gd", vim.lsp.buf.definition, "Go to definition")
+                            map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
+                            map("n", "K", function()
+                                vim.cmd.RustLsp({ "hover", "actions" })
+                            end, "Hover Actions & Documentation")
+                            map("n", "<leader>cr", vim.lsp.buf.rename, "Rename symbol")
 
-                        -- Rustaceanvim Specific Keymaps
-                        map("n", "<leader>ca", function()
-                            vim.cmd.RustLsp("codeAction")
-                        end, "Rust Code Action")
+                            -- Inlay Hints Toggle
+                            if client and client.server_capabilities and client.server_capabilities.inlayHintProvider then
+                                map("n", "<leader>ti", function()
+                                    local current = vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr })
+                                    vim.lsp.inlay_hint.enable(not current, { bufnr = bufnr })
+                                    vim.notify("Inlay hints " .. (not current and "enabled" or "disabled"))
+                                end, "Toggle inlay hints")
+                            end
 
-                        map("n", "<leader>cM", function()
-                            vim.cmd.RustLsp("expandMacro")
-                        end, "Expand Macro")
+                            -- Rustaceanvim Specific Keymaps
+                            map({ "n", "x" }, "<leader>ca", function()
+                                vim.cmd.RustLsp("codeAction")
+                            end, "Rust Code Action")
 
-                        map("n", "<leader>co", function()
-                            vim.cmd.RustLsp("openDocs")
-                        end, "Open docs.rs")
+                            map("n", "<leader>cM", function()
+                                vim.cmd.RustLsp("expandMacro")
+                            end, "Expand Macro")
 
-                        map("n", "<leader>cR", function()
-                            vim.cmd.RustLsp("runnables")
-                        end, "Rust Runnables")
+                            map("n", "<leader>co", function()
+                                vim.cmd.RustLsp("openDocs")
+                            end, "Open docs.rs")
 
-                        map("n", "<leader>ct", function()
-                            vim.cmd.RustLsp("testables")
-                        end, "Rust Testables")
+                            map("n", "<leader>cR", function()
+                                vim.cmd.RustLsp("runnables")
+                            end, "Rust Runnables")
 
-                        map("n", "<leader>ce", function()
-                            vim.cmd.RustLsp("explainError")
-                        end, "Explain Compiler Error")
+                            map("n", "<leader>ct", function()
+                                vim.cmd.RustLsp("testables")
+                            end, "Rust Testables")
 
-                        map("n", "<leader>cp", function()
-                            vim.cmd.RustLsp("parentModule")
-                        end, "Go to Parent Module")
+                            map("n", "<leader>ce", function()
+                                vim.cmd.RustLsp("explainError")
+                            end, "Explain Compiler Error")
 
-                        map("n", "<leader>cpm", function()
-                            vim.cmd.RustLsp("rebuildProcMacros")
-                        end, "Rebuild Proc Macros")
-                    end,
-                    default_settings = {
-                        ["rust-analyzer"] = {
-                            cargo = {
-                                allFeatures = true,
-                                loadOutDirsFromCheck = true,
-                                buildScripts = {
+                            map("n", "<leader>cp", function()
+                                vim.cmd.RustLsp("parentModule")
+                            end, "Go to Parent Module")
+
+                            map("n", "<leader>cP", function()
+                                vim.cmd.RustLsp("rebuildProcMacros")
+                            end, "Rebuild Proc Macros")
+                        end,
+                        default_settings = {
+                            ["rust-analyzer"] = {
+                                cargo = {
+                                    allFeatures = true,
+                                    loadOutDirsFromCheck = true,
+                                    buildScripts = {
+                                        enable = true,
+                                    },
+                                },
+                                checkOnSave = true,
+                                check = {
+                                    command = "clippy",
+                                    extraArgs = { "--no-deps" },
+                                },
+                                procMacro = {
                                     enable = true,
                                 },
-                            },
-                            checkOnSave = true,
-                            check = {
-                                command = "clippy",
-                                extraArgs = { "--no-deps" },
-                            },
-                            procMacro = {
-                                enable = true,
-                            },
-                            inlayHints = {
-                                bindingModeHints = { enable = false },
-                                chainingHints = { enable = true },
-                                closingBraceHints = { enable = true },
-                                closureReturnTypeHints = { enable = "always" },
-                                lifetimeElisionHints = { enable = "always", useParameterNames = true },
-                                parameterHints = { enable = true },
-                                typeHints = { enable = true },
+                                inlayHints = {
+                                    bindingModeHints = { enable = false },
+                                    chainingHints = { enable = true },
+                                    closingBraceHints = { enable = true },
+                                    closureReturnTypeHints = { enable = "always" },
+                                    lifetimeElisionHints = { enable = "always", useParameterNames = true },
+                                    parameterHints = { enable = true },
+                                    typeHints = { enable = true },
+                                },
                             },
                         },
                     },
-                },
-                dap = {
-                    adapter = function()
-                        if vim.fn.has("mac") == 1 or vim.fn.executable("lldb-dap") == 1 then
-                            return {
-                                type = "executable",
-                                command = vim.fn.executable("lldb-dap") == 1 and "lldb-dap" or "lldb-vscode",
-                                name = "lldb",
-                            }
-                        else
+                    dap = {
+                        adapter = function()
+                            local ext = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "packages", "codelldb", "extension")
+                            local codelldb = vim.fs.joinpath(ext, "adapter", "codelldb")
+                            local liblldb = vim.fs.joinpath(ext, "lldb", "lib", vim.fn.has("mac") == 1 and "liblldb.dylib" or "liblldb.so")
+                            if vim.fn.executable(codelldb) == 1 and vim.uv.fs_stat(liblldb) then
+                                return require("rustaceanvim.config").get_codelldb_adapter(codelldb, liblldb)
+                            end
+                            if vim.fn.has("mac") == 1 or vim.fn.executable("lldb-dap") == 1 or vim.fn.executable("lldb-vscode") == 1 then
+                                return {
+                                    type = "executable",
+                                    command = vim.fn.executable("lldb-dap") == 1 and "lldb-dap" or "lldb-vscode",
+                                    name = "lldb",
+                                }
+                            end
                             return {
                                 type = "executable",
                                 command = "gdb",
                                 args = { "--interpreter=dap", "--eval-command", "set print pretty on" },
                             }
-                        end
-                    end,
-                },
-            }
+                        end,
+                    },
+                }
+            end
         end,
     },
 }

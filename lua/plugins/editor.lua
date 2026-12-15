@@ -127,27 +127,31 @@ return {
                 local gs = package.loaded.gitsigns
 
                 local function map(mode, l, r, desc)
-                    vim.keymap.set(mode, l, r, { buffer = bufnr, desc = "Git: " .. desc })
+                    vim.keymap.set(mode, l, r, { buf = bufnr, desc = "Git: " .. desc })
                 end
 
                 -- Navigation
                 map("n", "]h", function()
-                    if vim.wo.diff then return "]h" end
-                    vim.schedule(function() gs.next_hunk() end)
-                    return "<Ignore>"
+                    if vim.wo.diff then
+                        vim.cmd.normal({ "]c", bang = true })
+                    else
+                        gs.nav_hunk("next")
+                    end
                 end, "Next Git Hunk")
 
                 map("n", "[h", function()
-                    if vim.wo.diff then return "[h" end
-                    vim.schedule(function() gs.prev_hunk() end)
-                    return "<Ignore>"
+                    if vim.wo.diff then
+                        vim.cmd.normal({ "[c", bang = true })
+                    else
+                        gs.nav_hunk("prev")
+                    end
                 end, "Previous Git Hunk")
 
                 -- Actions
                 map("n", "<leader>ghs", gs.stage_hunk, "Stage Hunk")
                 map("n", "<leader>ghr", gs.reset_hunk, "Reset Hunk")
-                map("v", "<leader>ghs", function() gs.stage_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Stage Selected Hunk")
-                map("v", "<leader>ghr", function() gs.reset_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Reset Selected Hunk")
+                map("x", "<leader>ghs", function() gs.stage_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Stage Selected Hunk")
+                map("x", "<leader>ghr", function() gs.reset_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Reset Selected Hunk")
                 map("n", "<leader>ghp", gs.preview_hunk, "Preview Hunk")
                 map("n", "<leader>gb", function() gs.blame_line({ full = true }) end, "Git Blame Line")
                 map("n", "<leader>gtb", gs.toggle_current_line_blame, "Toggle Current Line Blame")

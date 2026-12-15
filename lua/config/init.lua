@@ -4,33 +4,33 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
--- Prepend common user binary directories to PATH (Linux, Ubuntu, macOS Homebrew, LLVM, Go, Cargo)
+-- Prepend common user binary directories to PATH (Linux, Ubuntu, macOS Homebrew, LLVM, Go, Cargo, Mason).
+-- Entries are listed in priority order: earlier entries win.
 local user_bins = {
     vim.fn.expand("~/.cargo/bin"),
     vim.fn.expand("~/go/bin"),
     vim.fn.expand("~/.local/bin"),
     vim.fn.expand("~/.npm-global/bin"),
-    vim.fn.expand("~/.local/share/nvim/mason/bin"),
-    "/opt/homebrew/bin",
+    vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin"),
     "/opt/homebrew/opt/llvm/bin",
     "/usr/local/opt/llvm/bin",
+    "/opt/homebrew/bin",
     "/usr/local/bin",
 }
+local current_path = vim.env.PATH or ""
+local present = {}
+for _, dir in ipairs(vim.split(current_path, ":", { plain = true, trimempty = true })) do
+    present[dir] = true
+end
+local prefix = {}
 for _, bin_dir in ipairs(user_bins) do
-    if vim.fn.isdirectory(bin_dir) == 1 and not string.find(vim.env.PATH or "", bin_dir, 1, true) then
-        vim.env.PATH = bin_dir .. ":" .. (vim.env.PATH or "")
+    if not present[bin_dir] and vim.fn.isdirectory(bin_dir) == 1 then
+        table.insert(prefix, bin_dir)
+        present[bin_dir] = true
     end
 end
-
--- Silence non-critical upstream plugin deprecation notices in Neovim 0.12
-local orig_deprecate = vim.deprecate
-if orig_deprecate then
-    vim.deprecate = function(name, ...)
-        if name and (name:find("client%.") or name:find("tbl_flatten") or name:find("get_buffers_by_client_id") or name:find("vim%.validate")) then
-            return
-        end
-        return orig_deprecate(name, ...)
-    end
+if #prefix > 0 then
+    vim.env.PATH = table.concat(prefix, ":") .. (current_path ~= "" and (":" .. current_path) or "")
 end
 
 -- Load core modules

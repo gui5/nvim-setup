@@ -1,98 +1,182 @@
--- LSP Configuration for C/C++, Web (React/TS/JS), Python, Go, and tooling
--- Neovim 0.12 Native vim.lsp.config API
+-- LSP Configuration for C/C++, Web (React/TS/JS), Python, Go, Lua, Markdown, Shell, JSON/YAML/TOML
+-- Neovim 0.13 native vim.lsp.config API.
+--
+-- Server defaults (cmd, filetypes, root markers) come from nvim-lspconfig's lsp/*.lua files;
+-- this file only *extends* them with settings. LSP capabilities are injected globally by
+-- blink.cmp, and servers/tools are installed by mason-tool-installer (see below).
+
+-- Servers to enable (rust-analyzer is managed by rustaceanvim)
+local servers = {
+    "clangd",
+    "neocmake",
+    "ts_ls",
+    "tailwindcss",
+    "html",
+    "cssls",
+    "eslint",
+    "emmet_language_server",
+    "pyright",
+    "ruff",
+    "gopls",
+    "lua_ls",
+    "marksman",
+    "bashls",
+    "jsonls",
+    "yamlls",
+    "taplo",
+}
+
+-- Mason package names to install (LSPs, formatters, linters, debug adapters).
+-- clangd / clang-format come from the system LLVM toolchain (see setup.sh).
+local mason_tools = {
+    -- LSP servers
+    "lua-language-server",
+    "typescript-language-server",
+    "tailwindcss-language-server",
+    "html-lsp",
+    "css-lsp",
+    "eslint-lsp",
+    "emmet-language-server",
+    "pyright",
+    "ruff",
+    "gopls",
+    "bash-language-server",
+    "marksman",
+    "neocmakelsp",
+    "json-lsp",
+    "yaml-language-server",
+    "taplo",
+    -- Formatters & linters
+    "stylua",
+    "prettierd",
+    "shfmt",
+    "shellcheck",
+    "gofumpt",
+    "goimports",
+    "gersemi",
+    "tree-sitter-cli",
+    -- Debug adapters
+    "debugpy",
+    "delve",
+    "codelldb",
+}
+
+local inlay_hints_ts = {
+    includeInlayEnumMemberValueHints = true,
+    includeInlayFunctionLikeReturnTypeHints = true,
+    includeInlayFunctionParameterTypeHints = true,
+    includeInlayParameterNameHints = "all",
+    includeInlayParameterNameHintsWhenArgumentMatchesName = false,
+    includeInlayPropertyDeclarationTypeHints = true,
+    includeInlayVariableTypeHints = true,
+}
 
 return {
+    {
+        "mason-org/mason.nvim",
+        cmd = "Mason",
+        build = ":MasonUpdate",
+        opts = {
+            ui = {
+                border = "rounded",
+                icons = {
+                    package_installed = "✓",
+                    package_pending = "➜",
+                    package_uninstalled = "✗",
+                },
+            },
+        },
+    },
+
+    {
+        "WhoIsSethDaniel/mason-tool-installer.nvim",
+        dependencies = { "mason-org/mason.nvim" },
+        event = "VeryLazy",
+        cmd = {
+            "MasonToolsInstall",
+            "MasonToolsInstallSync",
+            "MasonToolsUpdate",
+            "MasonToolsUpdateSync",
+            "MasonToolsClean",
+        },
+        opts = {
+            ensure_installed = mason_tools,
+            run_on_start = true,
+            start_delay = 3000,
+        },
+        config = function(_, opts)
+            require("mason-tool-installer").setup(opts)
+            -- VeryLazy fires after VimEnter, so the plugin's own VimEnter trigger is missed.
+            -- Skip deferred auto-install in headless mode so MasonToolsInstallSync runs cleanly.
+            if #vim.api.nvim_list_uis() > 0 then
+                vim.defer_fn(function()
+                    vim.cmd("MasonToolsInstall")
+                end, opts.start_delay)
+            end
+        end,
+    },
+
+    -- Lua LSP knowledge of the Neovim runtime & plugins (replaces indexing every runtime file)
+    {
+        "folke/lazydev.nvim",
+        ft = "lua",
+        opts = {
+            library = {
+                { path = "${3rd}/luv/library", words = { "vim%.uv" } },
+                { path = "snacks.nvim", words = { "Snacks" } },
+            },
+        },
+    },
+
+    -- JSON / YAML schemas for jsonls and yamlls
+    { "b0o/SchemaStore.nvim", lazy = true, version = false },
+
     {
         "neovim/nvim-lspconfig",
         event = { "BufReadPre", "BufNewFile" },
         dependencies = {
-            "williamboman/mason.nvim",
-            "williamboman/mason-lspconfig.nvim",
+            "mason-org/mason.nvim",
             "p00f/clangd_extensions.nvim",
         },
         config = function()
-            -- Setup Mason for managing external LSP servers and tooling
-            require("mason").setup({
-                ui = {
-                    border = "rounded",
-                    icons = {
-                        package_installed = "✓",
-                        package_pending = "➜",
-                        package_uninstalled = "✗",
-                    },
-                },
-            })
-
-            require("mason-lspconfig").setup({
-                ensure_installed = {
-                    "lua_ls",
-                    "ts_ls",
-                    "tailwindcss",
-                    "html",
-                    "cssls",
-                    "eslint",
-                    "emmet_language_server",
-                    "pyright",
-                    "ruff",
-                    "gopls",
-                    "bashls",
-                },
-                automatic_installation = true,
-            })
-
-            -- Setup capabilities (support blink.cmp or default)
-            local capabilities = vim.lsp.protocol.make_client_capabilities()
-            local has_blink, blink = pcall(require, "blink.cmp")
-            if has_blink then
-                capabilities = blink.get_lsp_capabilities(capabilities)
-            end
-
-            -- Root directory helper with fallback for single files
-            local function make_root_dir(markers)
-                return function(bufnr, on_dir)
-                    local fname = vim.api.nvim_buf_get_name(bufnr)
-                    local root = (fname ~= "" and (vim.fs.root(fname, markers) or vim.fs.dirname(fname))) or (vim.uv or vim.loop).cwd() or vim.fn.getcwd()
-                    if root and root ~= "" then
-                        on_dir(root)
-                    end
-                end
-            end
-
-            -- Global LspAttach handler for keymaps and buffer setup
             vim.api.nvim_create_autocmd("LspAttach", {
                 group = vim.api.nvim_create_augroup("UserLspConfig", { clear = true }),
                 callback = function(args)
                     local client = vim.lsp.get_client_by_id(args.data.client_id)
                     local bufnr = args.buf
-
-                    local map = function(mode, lhs, rhs, desc)
-                        vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = "LSP: " .. desc })
+                    if not client then
+                        return
                     end
 
-                    -- LSP Navigation & Actions
+                    local map = function(mode, lhs, rhs, desc)
+                        vim.keymap.set(mode, lhs, rhs, { buf = bufnr, desc = "LSP: " .. desc })
+                    end
+
+                    -- Neovim 0.11+ already provides: K (hover, styled by winborder="rounded"),
+                    -- grn (rename), gra (code action), grr (references), gri (implementation),
+                    -- grt (type definition), gO (symbols), <C-s> in insert mode (signature help).
+                    -- Only add what's missing or custom leader shortcuts.
                     map("n", "gd", vim.lsp.buf.definition, "Go to definition")
                     map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
-                    map("n", "gi", vim.lsp.buf.implementation, "Go to implementation")
-                    map("n", "gt", vim.lsp.buf.type_definition, "Go to type definition")
-                    map("n", "gr", vim.lsp.buf.references, "Find references")
-                    map("n", "K", vim.lsp.buf.hover, "Hover documentation")
-                    map("i", "<C-k>", vim.lsp.buf.signature_help, "Signature help")
                     map("n", "<leader>cr", vim.lsp.buf.rename, "Rename symbol")
-                    map("n", "<leader>ca", vim.lsp.buf.code_action, "Code action")
+                    map({ "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, "Code action")
 
-                    -- Inlay hints toggle (Neovim 0.10+ / 0.12 native)
-                    if client and client.server_capabilities and client.server_capabilities.inlayHintProvider then
+                    if client:supports_method("textDocument/inlayHint") then
                         map("n", "<leader>ti", function()
-                            local current = vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr })
-                            vim.lsp.inlay_hint.enable(not current, { bufnr = bufnr })
-                            vim.notify("Inlay hints " .. (not current and "enabled" or "disabled"))
+                            local enabled = vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr })
+                            vim.lsp.inlay_hint.enable(not enabled, { bufnr = bufnr })
+                            vim.notify("Inlay hints " .. (enabled and "disabled" or "enabled"))
                         end, "Toggle inlay hints")
                     end
 
-                    -- Clangd specific keymaps
-                    if client and client.name == "clangd" then
-                        map("n", "<leader>ch", "<cmd>ClangdSwitchSourceHeader<CR>", "Switch between Source and Header")
-                        map("n", "<leader>cT", "<cmd>ClangdTypeHierarchy<CR>", "Clangd Type Hierarchy")
+                    -- Let Pyright own hover in Python buffers
+                    if client.name == "ruff" then
+                        client.server_capabilities.hoverProvider = false
+                    end
+
+                    if client.name == "clangd" then
+                        map("n", "<leader>ch", "<cmd>LspClangdSwitchSourceHeader<CR>", "Switch between Source and Header")
+                        map("n", "<leader>cH", "<cmd>ClangdTypeHierarchy<CR>", "Clangd Type Hierarchy")
                         map("n", "<leader>cM", "<cmd>ClangdMemoryUsage<CR>", "Clangd Memory Usage")
                         map("n", "<leader>cA", "<cmd>ClangdAST<CR>", "Clangd AST View")
                         map("n", "<leader>ci", "<cmd>ClangdSymbolInfo<CR>", "Clangd Symbol Info")
@@ -100,39 +184,32 @@ return {
                 end,
             })
 
-            -- Configure clangd_extensions for C/C++
             require("clangd_extensions").setup({
                 ast = {
                     role_icons = {
-                        type = "",
-                        declaration = "",
-                        expression = "",
-                        specifier = "",
-                        statement = "",
-                        ["template argument"] = "",
+                        type = "",
+                        declaration = "",
+                        expression = "",
+                        specifier = "",
+                        statement = "",
+                        ["template argument"] = "",
                     },
                     kind_icons = {
-                        Compound = "",
-                        Recovery = "",
-                        TranslationUnit = "",
-                        PackExpansion = "",
-                        TemplateTypeParm = "",
-                        TemplateTemplateParm = "",
-                        TemplateParamObject = "",
+                        Compound = "",
+                        Recovery = "",
+                        TranslationUnit = "",
+                        PackExpansion = "",
+                        TemplateTypeParm = "",
+                        TemplateTemplateParm = "",
+                        TemplateParamObject = "",
                     },
                 },
-                memory_usage = {
-                    border = "rounded",
-                },
-                symbol_info = {
-                    border = "rounded",
-                },
+                memory_usage = { border = "rounded" },
+                symbol_info = { border = "rounded" },
             })
 
-            -- -----------------------------------------------------------------
-            -- 1. C & C++ (Clangd)
-            -- -----------------------------------------------------------------
-            vim.lsp.config["clangd"] = {
+            -- C & C++
+            vim.lsp.config("clangd", {
                 cmd = {
                     "clangd",
                     "--background-index",
@@ -142,144 +219,31 @@ return {
                     "--function-arg-placeholders",
                     "--fallback-style=llvm",
                 },
-                filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
-                root_dir = make_root_dir({
-                    ".clangd",
-                    ".clang-tidy",
-                    ".clang-format",
-                    "compile_commands.json",
-                    "compile_flags.txt",
-                    "build.ninja",
-                    "CMakeLists.txt",
-                    "Makefile",
-                    ".git",
-                }),
-                capabilities = capabilities,
                 init_options = {
                     usePlaceholders = true,
                     completeUnimported = true,
                     clangdFileStatus = true,
                 },
-            }
+            })
 
-            -- -----------------------------------------------------------------
-            -- 2. CMake (neocmakelsp)
-            -- -----------------------------------------------------------------
-            vim.lsp.config["neocmake"] = {
-                cmd = { "neocmakelsp", "stdio" },
-                filetypes = { "cmake" },
-                root_dir = make_root_dir({ "CMakeLists.txt", "build.ninja", ".git" }),
-                capabilities = capabilities,
+            -- CMake
+            vim.lsp.config("neocmake", {
                 init_options = {
-                    format = {
-                        enable = true,
-                    },
+                    format = { enable = true },
                     scan_cmake_in_package = true,
                 },
-            }
+            })
 
-            -- -----------------------------------------------------------------
-            -- 3. Web: TypeScript, JavaScript & React (ts_ls)
-            -- -----------------------------------------------------------------
-            vim.lsp.config["ts_ls"] = {
-                cmd = { "typescript-language-server", "--stdio" },
-                filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
-                root_dir = make_root_dir({ "tsconfig.json", "jsconfig.json", "package.json", ".git" }),
-                capabilities = capabilities,
+            -- TypeScript / JavaScript / React
+            vim.lsp.config("ts_ls", {
                 settings = {
-                    javascript = {
-                        inlayHints = {
-                            includeInlayEnumMemberValueHints = true,
-                            includeInlayFunctionLikeReturnTypeHints = true,
-                            includeInlayFunctionParameterTypeHints = true,
-                            includeInlayParameterNameHints = "all",
-                            includeInlayParameterNameHintsWhenArgumentMatchesName = false,
-                            includeInlayPropertyDeclarationTypeHints = true,
-                            includeInlayVariableTypeHints = true,
-                        },
-                    },
-                    typescript = {
-                        inlayHints = {
-                            includeInlayEnumMemberValueHints = true,
-                            includeInlayFunctionLikeReturnTypeHints = true,
-                            includeInlayFunctionParameterTypeHints = true,
-                            includeInlayParameterNameHints = "all",
-                            includeInlayParameterNameHintsWhenArgumentMatchesName = false,
-                            includeInlayPropertyDeclarationTypeHints = true,
-                            includeInlayVariableTypeHints = true,
-                        },
-                    },
+                    javascript = { inlayHints = inlay_hints_ts },
+                    typescript = { inlayHints = inlay_hints_ts },
                 },
-            }
+            })
 
-            -- -----------------------------------------------------------------
-            -- 4. Web: Tailwind CSS
-            -- -----------------------------------------------------------------
-            vim.lsp.config["tailwindcss"] = {
-                cmd = { "tailwindcss-language-server", "--stdio" },
-                filetypes = { "html", "css", "scss", "javascript", "javascriptreact", "typescript", "typescriptreact" },
-                root_dir = make_root_dir({
-                    "tailwind.config.js",
-                    "tailwind.config.ts",
-                    "tailwind.config.cjs",
-                    "tailwind.config.mjs",
-                    "postcss.config.js",
-                    "package.json",
-                    ".git",
-                }),
-                capabilities = capabilities,
-            }
-
-            -- -----------------------------------------------------------------
-            -- 5. Web: HTML & CSS
-            -- -----------------------------------------------------------------
-            vim.lsp.config["html"] = {
-                cmd = { "vscode-html-language-server", "--stdio" },
-                filetypes = { "html", "templ" },
-                root_dir = make_root_dir({ "package.json", ".git" }),
-                capabilities = capabilities,
-            }
-
-            vim.lsp.config["cssls"] = {
-                cmd = { "vscode-css-language-server", "--stdio" },
-                filetypes = { "css", "scss", "less" },
-                root_dir = make_root_dir({ "package.json", ".git" }),
-                capabilities = capabilities,
-            }
-
-            -- -----------------------------------------------------------------
-            -- 6. Web: ESLint
-            -- -----------------------------------------------------------------
-            vim.lsp.config["eslint"] = {
-                capabilities = capabilities,
-            }
-
-            -- -----------------------------------------------------------------
-            -- 7. Web: Emmet (High-speed HTML/JSX abbreviations)
-            -- -----------------------------------------------------------------
-            vim.lsp.config["emmet_language_server"] = {
-                cmd = { "emmet-language-server", "--stdio" },
-                filetypes = { "css", "html", "javascriptreact", "typescriptreact", "sass", "scss", "less" },
-                root_dir = make_root_dir({ "package.json", ".git" }),
-                capabilities = capabilities,
-            }
-
-            -- -----------------------------------------------------------------
-            -- 8. Python: Pyright & Ruff
-            -- -----------------------------------------------------------------
-            vim.lsp.config["pyright"] = {
-                cmd = { "pyright-langserver", "--stdio" },
-                filetypes = { "python" },
-                root_dir = make_root_dir({
-                    "pyproject.toml",
-                    "setup.py",
-                    "setup.cfg",
-                    "requirements.txt",
-                    "Pipfile",
-                    "pyrightconfig.json",
-                    ".git",
-                }),
-                capabilities = capabilities,
+            -- Python
+            vim.lsp.config("pyright", {
                 settings = {
                     python = {
                         analysis = {
@@ -290,31 +254,10 @@ return {
                         },
                     },
                 },
-            }
+            })
 
-            vim.lsp.config["ruff"] = {
-                cmd = { "ruff", "server" },
-                filetypes = { "python" },
-                root_dir = make_root_dir({
-                    "pyproject.toml",
-                    "ruff.toml",
-                    ".ruff.toml",
-                    "setup.py",
-                    "setup.cfg",
-                    "requirements.txt",
-                    ".git",
-                }),
-                capabilities = capabilities,
-            }
-
-            -- -----------------------------------------------------------------
-            -- 9. Go: Gopls
-            -- -----------------------------------------------------------------
-            vim.lsp.config["gopls"] = {
-                cmd = { "gopls" },
-                filetypes = { "go", "gomod", "gowork" },
-                root_dir = make_root_dir({ "go.work", "go.mod", ".git" }),
-                capabilities = capabilities,
+            -- Go
+            vim.lsp.config("gopls", {
                 settings = {
                     gopls = {
                         analyses = {
@@ -339,74 +282,40 @@ return {
                         },
                     },
                 },
-            }
+            })
 
-            -- -----------------------------------------------------------------
-            -- 10. Lua: Lua-Language-Server
-            -- -----------------------------------------------------------------
-            vim.lsp.config["lua_ls"] = {
-                cmd = { "lua-language-server" },
-                filetypes = { "lua" },
-                root_dir = make_root_dir({ ".luarc.json", ".luarc.jsonc", ".git" }),
-                capabilities = capabilities,
+            -- Lua (runtime/plugin libraries are provided on demand by lazydev.nvim)
+            vim.lsp.config("lua_ls", {
                 settings = {
                     Lua = {
-                        diagnostics = {
-                            globals = { "vim" },
-                        },
-                        workspace = {
-                            library = vim.api.nvim_get_runtime_file("", true),
-                            checkThirdParty = false,
-                        },
-                        telemetry = {
-                            enable = false,
-                        },
+                        workspace = { checkThirdParty = false },
+                        telemetry = { enable = false },
+                        hint = { enable = true },
                     },
                 },
-            }
-
-            -- -----------------------------------------------------------------
-            -- 11. Markdown: Marksman Language Server
-            -- -----------------------------------------------------------------
-            vim.lsp.config["marksman"] = {
-                cmd = { "marksman", "server" },
-                filetypes = { "markdown", "markdown.mdx" },
-                root_dir = make_root_dir({ ".marksman.toml", ".git" }),
-                capabilities = capabilities,
-            }
-
-            -- -----------------------------------------------------------------
-            -- 12. Shell: Bash Language Server (with ShellCheck diagnostics)
-            -- -----------------------------------------------------------------
-            vim.lsp.config["bashls"] = {
-                cmd = { "bash-language-server", "start" },
-                filetypes = { "sh", "bash" },
-                root_dir = make_root_dir({ ".git" }),
-                capabilities = capabilities,
-                settings = {
-                    bashIde = {
-                        globPattern = "*@(.sh|.inc|.bash|.command)",
-                    },
-                },
-            }
-
-            -- Enable all configured language servers (rust-analyzer is managed by rustaceanvim)
-            vim.lsp.enable({
-                "clangd",
-                "neocmake",
-                "ts_ls",
-                "tailwindcss",
-                "html",
-                "cssls",
-                "eslint",
-                "emmet_language_server",
-                "pyright",
-                "ruff",
-                "gopls",
-                "lua_ls",
-                "marksman",
-                "bashls",
             })
+
+            -- JSON / YAML with SchemaStore
+            vim.lsp.config("jsonls", {
+                before_init = function(_, config)
+                    config.settings = config.settings or {}
+                    config.settings.json = vim.tbl_deep_extend("force", config.settings.json or {}, {
+                        schemas = require("schemastore").json.schemas(),
+                        validate = { enable = true },
+                    })
+                end,
+            })
+            vim.lsp.config("yamlls", {
+                before_init = function(_, config)
+                    config.settings = config.settings or {}
+                    config.settings.yaml = vim.tbl_deep_extend("force", config.settings.yaml or {}, {
+                        schemaStore = { enable = false, url = "" },
+                        schemas = require("schemastore").yaml.schemas(),
+                    })
+                end,
+            })
+
+            vim.lsp.enable(servers)
         end,
     },
 }

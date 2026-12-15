@@ -109,28 +109,65 @@ return {
                 args = { "--interpreter=dap", "--eval-command", "set print pretty on" },
             }
 
-            -- LLDB DAP Adapter (macOS standard & available on Linux)
+            -- CodeLLDB adapter (installed by Mason into stdpath("data")/mason/bin/codelldb)
+            local function find_codelldb()
+                local mason_bin = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin", "codelldb")
+                if vim.fn.executable(mason_bin) == 1 then
+                    return mason_bin
+                end
+                local path_bin = vim.fn.exepath("codelldb")
+                return path_bin ~= "" and path_bin or nil
+            end
+
+            local codelldb_cmd = find_codelldb()
+            if codelldb_cmd then
+                dap.adapters.codelldb = {
+                    type = "server",
+                    port = "${port}",
+                    executable = {
+                        command = codelldb_cmd,
+                        args = { "--port", "${port}" },
+                    },
+                }
+            end
+
+            -- LLDB DAP Adapter (uses lldb-dap/lldb-vscode if present, else falls back to Mason's codelldb)
             dap.adapters.lldb = function(callback, _)
-                local lldb_cmd = "lldb-dap"
-                if vim.fn.executable("lldb-dap") == 0 then
-                    if vim.fn.executable("lldb-vscode") == 1 then
-                        lldb_cmd = "lldb-vscode"
-                    elseif vim.fn.executable("/opt/homebrew/opt/llvm/bin/lldb-dap") == 1 then
-                        lldb_cmd = "/opt/homebrew/opt/llvm/bin/lldb-dap"
-                    elseif vim.fn.executable("/usr/local/opt/llvm/bin/lldb-dap") == 1 then
-                        lldb_cmd = "/usr/local/opt/llvm/bin/lldb-dap"
+                local candidates = {
+                    "lldb-dap",
+                    "lldb-vscode",
+                    "/opt/homebrew/opt/llvm/bin/lldb-dap",
+                    "/usr/local/opt/llvm/bin/lldb-dap",
+                }
+                for _, cmd in ipairs(candidates) do
+                    if vim.fn.executable(cmd) == 1 then
+                        callback({
+                            type = "executable",
+                            command = cmd,
+                            name = "lldb",
+                        })
+                        return
                     end
+                end
+                if dap.adapters.codelldb then
+                    callback(dap.adapters.codelldb)
+                    return
                 end
                 callback({
                     type = "executable",
-                    command = lldb_cmd,
+                    command = "lldb-dap",
                     name = "lldb",
                 })
             end
 
             -- Select default adapter: on macOS default to lldb; on Linux default to gdb if available, else lldb
             local is_mac = vim.fn.has("mac") == 1
-            local default_adapter = is_mac and "lldb" or (vim.fn.executable("gdb") == 1 and "gdb" or "lldb")
+            local has_gdb = vim.fn.executable("gdb") == 1
+            local default_adapter = is_mac and "lldb" or (has_gdb and "gdb" or "lldb")
+
+            local function prompt_program()
+                return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/build/", "file")
+            end
 
             -- C and C++ Configurations
             local cpp_config = {
@@ -138,30 +175,16 @@ return {
                     name = "Launch Executable (Default: " .. default_adapter:upper() .. ")",
                     type = default_adapter,
                     request = "launch",
-                    program = function()
-                        return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/build/", "file")
-                    end,
+                    program = prompt_program,
                     cwd = "${workspaceFolder}",
                     stopAtBeginningOfMainSubprogram = false,
                     stopOnEntry = false,
                 },
                 {
-                    name = "Launch with GDB",
-                    type = "gdb",
-                    request = "launch",
-                    program = function()
-                        return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/build/", "file")
-                    end,
-                    cwd = "${workspaceFolder}",
-                    stopAtBeginningOfMainSubprogram = false,
-                },
-                {
                     name = "Launch with LLDB",
                     type = "lldb",
                     request = "launch",
-                    program = function()
-                        return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/build/", "file")
-                    end,
+                    program = prompt_program,
                     cwd = "${workspaceFolder}",
                     stopOnEntry = false,
                 },
@@ -169,9 +192,7 @@ return {
                     name = "Launch with Arguments (" .. default_adapter:upper() .. ")",
                     type = default_adapter,
                     request = "launch",
-                    program = function()
-                        return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/build/", "file")
-                    end,
+                    program = prompt_program,
                     args = function()
                         local args_str = vim.fn.input("Arguments: ")
                         return vim.split(args_str, "%s+", { trimempty = true })
@@ -180,7 +201,18 @@ return {
                     stopAtBeginningOfMainSubprogram = false,
                     stopOnEntry = false,
                 },
-                {
+            }
+
+            if has_gdb then
+                table.insert(cpp_config, {
+                    name = "Launch with GDB",
+                    type = "gdb",
+                    request = "launch",
+                    program = prompt_program,
+                    cwd = "${workspaceFolder}",
+                    stopAtBeginningOfMainSubprogram = false,
+                })
+                table.insert(cpp_config, {
                     name = "Attach to Process (GDB)",
                     type = "gdb",
                     request = "attach",
@@ -188,8 +220,8 @@ return {
                         return tonumber(vim.fn.input("Process ID: "))
                     end,
                     cwd = "${workspaceFolder}",
-                },
-            }
+                })
+            end
 
             dap.configurations.c = cpp_config
             dap.configurations.cpp = cpp_config
@@ -200,10 +232,11 @@ return {
                 dap_go.setup()
             end
 
-            -- Python DAP Setup
+            -- Python DAP Setup (prefer Mason's debugpy venv, fall back to system python3)
             local ok_dap_py, dap_python = pcall(require, "dap-python")
             if ok_dap_py then
-                local python_path = vim.fn.exepath("python3")
+                local mason_py = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "packages", "debugpy", "venv", "bin", "python")
+                local python_path = vim.fn.executable(mason_py) == 1 and mason_py or vim.fn.exepath("python3")
                 if python_path ~= "" then
                     dap_python.setup(python_path)
                 end

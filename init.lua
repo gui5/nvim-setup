@@ -1,4 +1,4 @@
--- Neovim 0.12 C/C++ Configuration
+-- Neovim 0.13 C/C++ Configuration
 -- Entry point
 
 require("config.init")

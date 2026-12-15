@@ -1,4 +1,4 @@
--- Neovim 0.12 Options Configuration
+-- Neovim 0.13 Options Configuration
 
 local opt = vim.opt
 
@@ -26,17 +26,30 @@ opt.termguicolors = true
 opt.cursorline = true
 opt.signcolumn = "yes"
 opt.scrolloff = 8
+opt.scrolloffpad = 1
 opt.sidescrolloff = 8
 opt.wrap = false
 opt.showmode = false -- Lualine will handle mode display
 opt.pumheight = 10
 opt.pumblend = 10
 opt.winblend = 0
+opt.winborder = "rounded"
 opt.fillchars = { eob = " " }
 
 -- Splits behavior
 opt.splitright = true
 opt.splitbelow = true
+opt.splitkeep = "screen"
+
+-- Ask to save instead of failing on :q with unsaved changes
+opt.confirm = true
+
+-- Folding (Treesitter-powered; see plugins/treesitter.lua). Start with everything open.
+opt.foldmethod = "expr"
+opt.foldexpr = vim.treesitter.foldexpr
+opt.foldtext = ""
+opt.foldlevel = 99
+opt.foldlevelstart = 99
 
 -- Undo & Backup
 opt.undofile = true
@@ -48,32 +61,19 @@ opt.backup = false
 opt.updatetime = 200
 opt.timeoutlen = 300
 
--- Clipboard & Mouse (Sync with system clipboard + OSC 52 terminal fallback)
-opt.clipboard = "unnamedplus"
+-- Mouse
 opt.mouse = "a"
 
--- Ensure clipboard works across macOS, Wayland, X11, tmux, and SSH via OSC 52 if tools are absent
-if vim.fn.has("mac") == 0 and vim.fn.executable("wl-copy") == 0 and vim.fn.executable("xclip") == 0 and vim.fn.executable("xsel") == 0 and vim.fn.executable("pbcopy") == 0 then
-    local has_osc52, osc52 = pcall(require, "vim.ui.clipboard.osc52")
-    if has_osc52 then
-        vim.g.clipboard = {
-            name = "OSC 52",
-            copy = {
-                ["+"] = osc52.copy("+"),
-                ["*"] = osc52.copy("*"),
-            },
-            paste = {
-                ["+"] = osc52.paste("+"),
-                ["*"] = osc52.paste("*"),
-            },
-        }
-    end
-end
+-- Clipboard: sync with the system clipboard. Scheduled so the provider lookup doesn't slow startup.
+-- Neovim 0.10+ falls back to OSC 52 automatically over SSH when no clipboard tool is available.
+vim.schedule(function()
+    vim.opt.clipboard = "unnamedplus"
+end)
 
--- Completion options (popup option is supported in Neovim 0.12)
+-- Completion options
 opt.completeopt = { "menu", "menuone", "noselect" }
 
--- Neovim 0.12 Modern Diagnostics Configuration
+-- Neovim 0.13 Modern Diagnostics Configuration
 vim.diagnostic.config({
     virtual_text = {
         prefix = "●",
@@ -90,6 +90,11 @@ vim.diagnostic.config({
     underline = true,
     update_in_insert = false,
     severity_sort = true,
+    jump = {
+        on_jump = function(_, bufnr)
+            vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+        end,
+    },
     float = {
         border = "rounded",
         source = "if_many",
@@ -97,6 +102,11 @@ vim.diagnostic.config({
         prefix = "",
     },
 })
+
+-- Enable Neovim's redesigned message & cmdline UI (ui2)
+pcall(function()
+    require("vim._core.ui2").enable()
+end)
 
 -- Disable unused legacy remote providers (all plugins in this setup use native Lua)
 vim.g.loaded_node_provider = 0

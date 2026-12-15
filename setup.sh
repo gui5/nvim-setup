@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Neovim 0.12 Full-Stack & Multi-Language Development Environment Installer
+# Neovim 0.13 Full-Stack & Multi-Language Development Environment Installer
 # Supports: C/C++, Rust, Web (React/TS/JS/HTML/CSS), Python, Go, CMake, Lua
 # Supported Platforms: Ubuntu/Debian, Arch Linux, Fedora/RHEL, macOS (Apple Silicon & Intel)
 # ==============================================================================
@@ -10,8 +10,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${HOME}/.config/nvim"
 LOCAL_BIN="${HOME}/.local/bin"
+NPM_GLOBAL_BIN="${HOME}/.npm-global/bin"
 CARGO_BIN="${HOME}/.cargo/bin"
 GOPATH_BIN="${HOME}/go/bin"
+MASON_BIN="${XDG_DATA_HOME:-${HOME}/.local/share}/nvim/mason/bin"
 
 mkdir -p "${LOCAL_BIN}"
 
@@ -29,7 +31,7 @@ log_warn()    { echo -e "${YELLOW}[WARN]${RESET} $*"; }
 log_error()   { echo -e "${RED}[ERROR]${RESET} $*"; }
 
 echo -e "${BOLD}======================================================${RESET}"
-echo -e "${BOLD}  Neovim 0.12 Full-Stack & Multi-Language Installer   ${RESET}"
+echo -e "${BOLD}  Neovim 0.13 Full-Stack & Multi-Language Installer   ${RESET}"
 echo -e "${BOLD}======================================================${RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -44,11 +46,11 @@ case "${ARCH}" in
     *) ARCH_NAME="${ARCH}" ;;
 esac
 
-# Prepend Homebrew (macOS), Go, Cargo, and Local Bin paths
+# Prepend Homebrew (macOS), Go, Cargo, npm-global, Local Bin, and Mason paths
 if [ "${OS}" = "darwin" ]; then
-    export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:/usr/local/opt/llvm/bin:/usr/local/bin:${GOPATH_BIN}:${CARGO_BIN}:${LOCAL_BIN}:${PATH}"
+    export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:/usr/local/opt/llvm/bin:/usr/local/bin:${GOPATH_BIN}:${CARGO_BIN}:${NPM_GLOBAL_BIN}:${LOCAL_BIN}:${MASON_BIN}:${PATH}"
 else
-    export PATH="${GOPATH_BIN}:${CARGO_BIN}:${LOCAL_BIN}:${PATH}"
+    export PATH="${GOPATH_BIN}:${CARGO_BIN}:${NPM_GLOBAL_BIN}:${LOCAL_BIN}:${MASON_BIN}:${PATH}"
 fi
 
 log_info "Detected OS: ${OS}, Architecture: ${ARCH_NAME}"
@@ -165,6 +167,26 @@ if [ ${#MISSING_DEPS[@]} -gt 0 ]; then
     fi
 else
     log_success "All core system packages are present."
+fi
+
+# Verify Neovim >= 0.13
+if command -v nvim >/dev/null 2>&1; then
+    NVIM_VER_LINE="$(nvim --version | head -n1 || true)"
+    NVIM_VER="${NVIM_VER_LINE#NVIM v}"
+    NVIM_MAJOR="${NVIM_VER%%.*}"
+    NVIM_REST="${NVIM_VER#*.}"
+    NVIM_MINOR="${NVIM_REST%%.*}"
+    NVIM_MINOR="${NVIM_MINOR%%-*}"
+    if [[ "${NVIM_MAJOR}" =~ ^[0-9]+$ ]] && [[ "${NVIM_MINOR}" =~ ^[0-9]+$ ]]; then
+        if [ "${NVIM_MAJOR}" -gt 0 ] || [ "${NVIM_MINOR}" -ge 13 ]; then
+            log_success "Neovim ${NVIM_VER} meets requirement (>= 0.13)."
+        else
+            log_warn "Neovim ${NVIM_VER} detected, but this config targets Neovim >= 0.13."
+            log_warn "Upgrade via Homebrew ('brew upgrade neovim') or https://github.com/neovim/neovim/releases"
+        fi
+    else
+        log_warn "Could not parse Neovim version from: ${NVIM_VER_LINE}"
+    fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -315,14 +337,21 @@ nvim --headless "+Lazy! sync" "+qa" || true
 log_success "Neovim plugins synchronized."
 
 # ------------------------------------------------------------------------------
-# 9. Install Treesitter Parsers
+# 9. Sync Mason Tools (LSPs, Formatters, Debuggers, tree-sitter-cli)
+# ------------------------------------------------------------------------------
+log_info "Installing Mason LSPs, formatters, debuggers, and tree-sitter-cli..."
+nvim --headless "+MasonToolsInstallSync" "+qa" || true
+log_success "Mason tools synchronized."
+
+# ------------------------------------------------------------------------------
+# 10. Install Treesitter Parsers
 # ------------------------------------------------------------------------------
 log_info "Compiling Treesitter parsers (C/C++, Rust, Web/React, Python, Go, Lua, Mermaid, etc.)..."
-nvim --headless -c "lua local task = require('nvim-treesitter.install').install({'c','cpp','rust','ron','cmake','make','ninja','lua','vim','vimdoc','bash','json','json5','yaml','toml','markdown','markdown_inline','latex','mermaid','dockerfile','javascript','typescript','tsx','html','css','scss','python','go','gomod','gowork','gosum'}); if task and task.wait then task:wait(120000) end" -c "qa" || true
+nvim --headless -c "lua local parsers = vim.g.target_ts_parsers or {}; if #parsers > 0 then local task = require('nvim-treesitter').install(parsers, { summary = true }); if task and task.wait then task:wait(300000) end end" -c "qa" || true
 log_success "Treesitter parsers compiled and installed."
 
 # ------------------------------------------------------------------------------
-# 10. Final Health & Diagnostics Check
+# 11. Final Health & Diagnostics Check
 # ------------------------------------------------------------------------------
 echo -e "\n${BOLD}======================================================${RESET}"
 echo -e "${BOLD}               Setup Verification Summary             ${RESET}"
@@ -342,6 +371,7 @@ echo -e "${BOLD}--- Core & Editors ---${RESET}"
 report_tool "Neovim" "nvim"
 report_tool "Git" "git"
 report_tool "Ripgrep" "rg"
+report_tool "Tree-sitter CLI" "tree-sitter"
 
 echo -e "\n${BOLD}--- C / C++ & CMake ---${RESET}"
 report_tool "Clangd (C/C++ LSP)" "clangd"
@@ -352,6 +382,7 @@ if command -v gdb >/dev/null 2>&1; then report_tool "GDB (Debugger)" "gdb"; fi
 if command -v lldb >/dev/null 2>&1 || command -v lldb-dap >/dev/null 2>&1; then
     if command -v lldb-dap >/dev/null 2>&1; then report_tool "LLDB DAP" "lldb-dap"; else report_tool "LLDB" "lldb"; fi
 fi
+if command -v codelldb >/dev/null 2>&1; then report_tool "CodeLLDB (Mason DAP)" "codelldb"; fi
 report_tool "CMake" "cmake"
 report_tool "Neocmakelsp (CMake LSP)" "neocmakelsp"
 report_tool "Make" "make"
@@ -368,7 +399,7 @@ report_tool "NPM Package Manager" "npm"
 if command -v pnpm >/dev/null 2>&1; then report_tool "PNPM" "pnpm"; fi
 if command -v bun >/dev/null 2>&1; then report_tool "Bun" "bun"; fi
 report_tool "TypeScript Compiler" "tsc"
-report_tool "Prettier Formatter" "prettier"
+if command -v prettierd >/dev/null 2>&1; then report_tool "Prettierd Formatter" "prettierd"; else report_tool "Prettier Formatter" "prettier"; fi
 
 echo -e "\n${BOLD}--- Python Development ---${RESET}"
 report_tool "Python Runtime" "python3"
@@ -388,7 +419,7 @@ if command -v stylua >/dev/null 2>&1 || [ -x "${LOCAL_BIN}/stylua" ]; then repor
 
 echo -e "\n${BOLD}--- Markdown & Diagram Tooling ---${RESET}"
 report_tool "Marksman (Markdown LSP)" "marksman"
-report_tool "Prettier (Markdown Formatter)" "prettier"
+if command -v prettierd >/dev/null 2>&1; then report_tool "Prettierd (Markdown Formatter)" "prettierd"; else report_tool "Prettier (Markdown Formatter)" "prettier"; fi
 if command -v magick >/dev/null 2>&1; then
     report_tool "ImageMagick (magick)" "magick"
 elif command -v convert >/dev/null 2>&1; then
@@ -397,6 +428,14 @@ else
     report_tool "ImageMagick" "magick"
 fi
 report_tool "Mermaid CLI (mmdc)" "mmdc"
+
+if [ "${OS}" = "darwin" ]; then
+    FD_LIMIT="$(ulimit -n 2>/dev/null || true)"
+    if [[ "${FD_LIMIT}" =~ ^[0-9]+$ ]] && [ "${FD_LIMIT}" -le 256 ]; then
+        echo ""
+        log_warn "Open file descriptor limit (ulimit -n) is ${FD_LIMIT}. Neovim 0.13 file watchers benefit from a higher limit (e.g. 'ulimit -n 4096' in your shell profile)."
+    fi
+fi
 
 echo -e "\n${BOLD}Setup completed successfully!${RESET}"
 echo -e "Start editing with:"
