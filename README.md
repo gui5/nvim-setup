@@ -1,16 +1,16 @@
-# Modern Full-Stack Neovim 0.12 Configuration
+# Modern Full-Stack Neovim 0.13 Configuration
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Neovim](https://img.shields.io/badge/Neovim-0.12+-57A143?logo=neovim&logoColor=white)](https://neovim.io)
+[![Neovim](https://img.shields.io/badge/Neovim-0.13+-57A143?logo=neovim&logoColor=white)](https://neovim.io)
 [![Lua](https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white)](https://www.lua.org)
 
-A fast, modular, and fully-featured Neovim 0.12 configuration tailored for **C & C++**, **Rust**, **Web Development (React, TypeScript, JavaScript, HTML, CSS, Tailwind)**, **Python**, and **Go (Golang)** software engineering.
+A fast, modular, and fully-featured Neovim 0.13 configuration tailored for **C & C++**, **Rust**, **Web Development (React, TypeScript, JavaScript, HTML, CSS, Tailwind)**, **Python**, and **Go (Golang)** software engineering.
 
 ---
 
 ## 🚀 Cross-Platform Installation (Ubuntu, Arch, Fedora, macOS)
 
-Run the included automated setup script:
+Requires **Neovim 0.13+**. Run the included automated setup script:
 ```bash
 ./setup.sh
 ```
@@ -19,7 +19,7 @@ Run the included automated setup script:
 
 ## 🌟 Highlights
 
-- **⚡ Fast & Modern**: Built natively for Neovim 0.12 using the native `vim.lsp.config` & `vim.lsp.enable()` API and `lazy.nvim`.
+- **⚡ Fast & Modern**: Built natively for Neovim 0.13 using the native `vim.lsp.config` & `vim.lsp.enable()` API and `lazy.nvim`.
 - **🧠 Full Multi-Language Intelligence**:
   - **C & C++**: `clangd` + `clangd_extensions` (AST view, type hierarchy, source/header switch, memory layout).
   - **Rust**: `mrcjkb/rustaceanvim` + `rust-analyzer` (macro expansion, docs.rs, runnables/testables, clippy check on save, parent module navigation).
@@ -51,9 +51,10 @@ Run the included automated setup script:
 ├── lua/
 │   ├── config/
 │   │   ├── init.lua              # Sets <leader> (" ") & configures runtime PATH
-│   │   ├── options.lua           # Neovim 0.12 options, clipboard & diagnostic style
+│   │   ├── options.lua           # Neovim 0.13 options, clipboard & diagnostic style
 │   │   ├── keymaps.lua           # Global navigation & editing keybindings
 │   │   ├── autocmds.lua          # Autocommands (highlight on yank, buffer options)
+│   │   ├── runners.lua           # Multi-language compile / run / test runners
 │   │   └── lazy.lua              # lazy.nvim bootstrapper
 │   └── plugins/
 │       ├── lsp.lua               # Multi-language LSP (Clangd, TS, Tailwind, Pyright, Ruff, Gopls, Marksman)
@@ -61,6 +62,7 @@ Run the included automated setup script:
 │       ├── markdown.lua          # render-markdown.nvim & markdown-preview.nvim
 │       ├── completion.lua        # blink.cmp autocompletion & snippets
 │       ├── treesitter.lua        # nvim-treesitter, textobjects & nvim-ts-autotag
+│       ├── flash.lua             # flash.nvim jump & treesitter navigation
 │       ├── dap.lua               # nvim-dap suite (GDB, LLDB, Delve, Debugpy)
 │       ├── build.lua             # cmake-tools.nvim & multi-language floating runners
 │       ├── formatting.lua        # conform.nvim (Prettier, Rustfmt, Ruff, Gofumpt, Clang-Format, StyLua)
@@ -73,7 +75,8 @@ Run the included automated setup script:
 │       ├── indent.lua            # indent-blankline.nvim active scope guides
 │       ├── diffview.lua          # diffview.nvim git diff & merge resolver
 │       ├── telescope.lua         # Telescope fuzzy finder
-│       ├── ui.lua                # moonfly theme, colorizer, lualine, which-key, dressing
+│       ├── snacks.lua            # snacks.nvim (vim.ui.input/select & bufdelete)
+│       ├── ui.lua                # moonfly theme, colorizer, lualine, which-key
 │       └── editor.lua            # neo-tree.nvim, oil.nvim, gitsigns, mini.pairs
 ├── demo/
 │   ├── c_sample/                 # C Makefile sample project
@@ -98,11 +101,11 @@ Leader key is set to **`<Space>`**. Pressing `<Space>` will bring up an interact
 |---|---|---|
 | `gd` | Go to Definition | Jump to symbol definition |
 | `gD` | Go to Declaration | Jump to symbol declaration |
-| `gi` | Go to Implementation | Jump to interface implementation |
-| `gt` | Go to Type Definition | Jump to type definition |
-| `gr` | References | List all references |
+| `gri` | Go to Implementation | Jump to interface implementation (Neovim built-in) |
+| `grt` | Go to Type Definition | Jump to type definition (Neovim built-in) |
+| `grr` | References | List all references (Neovim built-in) |
 | `K` | Hover Doc | View documentation / type signature |
-| `<C-k>` (insert) | Signature Help | View parameter hints while typing |
+| `<C-s>` (insert) | Signature Help | View parameter hints while typing (Neovim built-in) |
 | `<leader>cr` | Rename Symbol | Rename variable/function across project |
 | `<leader>ca` | Code Action | Apply quick fixes, imports, and suggestions |
 | `<leader>cM` | Expand Macro | Expand Rust macro recursively at cursor (`rustaceanvim`) |
@@ -112,7 +115,8 @@ Leader key is set to **`<Space>`**. Pressing `<Space>` will bring up an interact
 | `<leader>ce` | Explain Error | Show official Rust error code explanation (e.g. E0382) |
 | `<leader>cp` | Parent Module | Jump to parent module in Rust |
 | `<leader>ch` | Switch Source/Header | Instant toggle between `.h`/`.hpp` and `.c`/`.cpp` |
-| `<leader>cT` | Type Hierarchy | Explore base and derived classes (C++) |
+| `<leader>cH` | Type Hierarchy | Explore base and derived classes (`clangd`) |
+| `<leader>cA` | Clangd AST View | Inspect Clangd AST for selection (`clangd`) |
 | `<leader>ci` | Clangd Symbol Info | Inspect detailed AST & symbol info (`clangd`) |
 | `<leader>cs` | Code Outline | Open Trouble symbols outline (functions, structs) |
 | `<leader>cl` | LSP Definitions/Refs | Open Trouble LSP definitions/references panel |
@@ -144,7 +148,7 @@ Leader key is set to **`<Space>`**. Pressing `<Space>` will bring up an interact
 | `<F12>` | Step Out | Finish current stack frame and return |
 | `<leader>db` | Toggle Breakpoint | Set / remove breakpoint at cursor |
 | `<leader>dB` | Conditional Breakpoint | Set breakpoint with condition expression |
-| `<leader>dp` | Log Point | Print message when hit without stopping |
+| `<leader>dL` | Log Point | Print message when hit without stopping |
 | `<leader>dc` | Run to Cursor | Continue execution until reaching cursor line |
 | `<leader>du` | Toggle DAP UI | Open / close visual debugging panels (variables, watches, stack) |
 | `<leader>dr` | Open REPL | Open interactive debugger prompt |
@@ -200,7 +204,8 @@ Leader key is set to **`<Space>`**. Pressing `<Space>` will bring up an interact
 | `<leader>bp` | Pin Tab | Pin / unpin current buffer tab |
 | `<leader>bc` | Pick & Close Tab | Interactively pick a tab to close |
 | `<leader>bl` / `<leader>br` | Close Left / Right | Close all tabs to the left or right |
-| `<leader>bd` | Delete Buffer | Close current buffer safely |
+| `<leader>bd` | Delete Buffer | Close current buffer safely without closing window |
+| `<leader>ba` | Delete Other Buffers | Close all other open buffers safely |
 
 ---
 
@@ -254,8 +259,11 @@ Leader key is set to **`<Space>`**. Pressing `<Space>` will bring up an interact
 | `<leader>fq` | Quickfix List | Search quickfix entries |
 | `<leader>fr` | Resume Search | Re-open previous Telescope search with state preserved |
 | `<leader>fk` | Keymaps | Search all registered keybindings |
-| `<leader>fc` | Commands | Search and execute Neovim commands |
+| `<leader>fC` | Commands | Search and execute Neovim commands |
 | `<leader>fh` | Help Tags | Search Neovim documentation tags |
+| `<leader>u` | Toggle Undotree | Open Neovim's built-in undo tree visualizer |
+| `<Esc>` | Clear Highlights / Cursors | Clear search highlights and Neovim 0.13 multicursors (`Q`) |
+| `ao` / `io` | Loop Textobject | Select outer/inner loop (`al`/`il` preserved for Neovim 0.13 built-ins) |
 | `s` | Flash Jump | Jump to any 2-character label on screen instantly |
 | `S` | Flash Treesitter | Select / jump to Treesitter AST nodes and scopes |
 | `*` (visual) | Search Forward | Search buffer for visually highlighted text |

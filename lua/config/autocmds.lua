@@ -1,4 +1,4 @@
--- Neovim 0.12 Autocommands
+-- Neovim 0.13 Autocommands
 
 local autocmd = vim.api.nvim_create_autocmd
 local augroup = vim.api.nvim_create_augroup
@@ -6,15 +6,11 @@ local augroup = vim.api.nvim_create_augroup
 local general_group = augroup("GeneralSettings", { clear = true })
 local cpp_group = augroup("CppSettings", { clear = true })
 
--- Highlight on yank (Neovim 0.11+ / 0.12 uses vim.hl.on_yank)
+-- Highlight on yank (Neovim 0.13+ uses vim.hl.hl_op)
 autocmd("TextYankPost", {
     group = general_group,
     callback = function()
-        if vim.hl and vim.hl.on_yank then
-            vim.hl.on_yank({ higroup = "IncSearch", timeout = 150 })
-        else
-            vim.highlight.on_yank({ higroup = "IncSearch", timeout = 150 })
-        end
+        vim.hl.hl_op({ higroup = "IncSearch", timeout = 150 })
     end,
     desc = "Highlight text on yank",
 })
@@ -23,7 +19,9 @@ autocmd("TextYankPost", {
 autocmd("VimResized", {
     group = general_group,
     callback = function()
+        local current_tab = vim.fn.tabpagenr()
         vim.cmd("tabdo wincmd =")
+        vim.cmd("tabnext " .. current_tab)
     end,
     desc = "Auto-resize splits when window is resized",
 })
@@ -40,10 +38,14 @@ autocmd("FileType", {
         "checkhealth",
         "dap-float",
         "notify",
+        "grug-far",
+        "neotest-output",
+        "neotest-summary",
+        "neotest-output-panel",
     },
     callback = function(event)
         vim.bo[event.buf].buflisted = false
-        vim.keymap.set("n", "q", "<cmd>close<CR>", { buffer = event.buf, silent = true, desc = "Close helper window" })
+        vim.keymap.set("n", "q", "<cmd>close<CR>", { buf = event.buf, silent = true, desc = "Close helper window" })
     end,
     desc = "Close helper windows with q",
 })
@@ -101,7 +103,9 @@ autocmd("FileType", {
     desc = "Makefile options (hard tabs)",
 })
 
--- Web, Config & Scripting 2-space indentation (TS, JS, React, HTML, CSS, JSON, YAML, Lua)
+-- Web, Config & Data 2-space indentation (TS, JS, React, HTML, CSS, JSON, YAML)
+-- Lua is left at the 4-space default to match this repo's .stylua.toml; per-project
+-- styles are picked up automatically from .editorconfig (built into Neovim).
 autocmd("FileType", {
     group = general_group,
     pattern = {
@@ -117,7 +121,6 @@ autocmd("FileType", {
         "json5",
         "jsonc",
         "yaml",
-        "lua",
     },
     callback = function()
         vim.opt_local.expandtab = true

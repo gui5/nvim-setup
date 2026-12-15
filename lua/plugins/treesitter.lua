@@ -52,6 +52,7 @@ return {
                 "gowork",
                 "gosum",
             }
+            vim.g.target_ts_parsers = target_parsers
 
             local ok_cfg, ts_cfg = pcall(require, "nvim-treesitter.config")
             local missing = {}
@@ -65,7 +66,7 @@ return {
             else
                 missing = target_parsers
             end
-            if #missing > 0 then
+            if #missing > 0 and #vim.api.nvim_list_uis() > 0 then
                 pcall(ts.install, missing)
             end
 
@@ -102,8 +103,9 @@ return {
                     ["ic"] = "@class.inner",
                     ["aa"] = "@parameter.outer",
                     ["ia"] = "@parameter.inner",
-                    ["al"] = "@loop.outer",
-                    ["il"] = "@loop.inner",
+                    -- Use ao/io for loops so Neovim 0.13's built-in al/il textobjects remain available
+                    ["ao"] = "@loop.outer",
+                    ["io"] = "@loop.inner",
                     ["ai"] = "@conditional.outer",
                     ["ii"] = "@conditional.inner",
                 }

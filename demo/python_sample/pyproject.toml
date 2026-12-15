@@ -1,7 +1,7 @@
 [project]
 name = "python-sample"
 version = "0.1.0"
-description = "Python demo project for Neovim 0.12"
+description = "Python demo project for Neovim 0.13"
 readme = "README.md"
 requires-python = ">=3.10"
 

@@ -1,4 +1,4 @@
--- UI Components & Themes (Moonfly, Lualine, Which-Key, Dressing)
+-- UI Components & Themes (Moonfly, Lualine, Which-Key, Highlight Colors)
 
 return {
     -- Moonfly Theme (Default)
@@ -20,34 +20,6 @@ return {
         "nvim-tree/nvim-web-devicons",
         lazy = true,
         opts = { default = true },
-    },
-
-    -- UI Enhancements for input/select menus
-    {
-        "stevearc/dressing.nvim",
-        lazy = true,
-        init = function()
-            ---@diagnostic disable-next-line: duplicate-set-field
-            vim.ui.select = function(...)
-                require("lazy").load({ plugins = { "dressing.nvim" } })
-                return vim.ui.select(...)
-            end
-            ---@diagnostic disable-next-line: duplicate-set-field
-            vim.ui.input = function(...)
-                require("lazy").load({ plugins = { "dressing.nvim" } })
-                return vim.ui.input(...)
-            end
-        end,
-        opts = {
-            input = {
-                border = "rounded",
-            },
-            select = {
-                builtin = {
-                    border = "rounded",
-                },
-            },
-        },
     },
 
     -- Which-Key (Keybinding discovery and cheat sheet)
@@ -115,7 +87,7 @@ return {
         end,
     },
 
-    -- CSS, SCSS & Tailwind Color Highlighter (Modern Neovim 0.12)
+    -- CSS, SCSS & Tailwind Color Highlighter (Modern Neovim 0.13)
     {
         "brenoprata10/nvim-highlight-colors",
         event = { "BufReadPre", "BufNewFile" },

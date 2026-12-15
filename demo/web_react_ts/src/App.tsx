@@ -41,7 +41,7 @@ export default function App() {
     <main className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8 text-white">
       <header className="mb-8 text-center">
         <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600">
-          Neovim 0.12 React + TypeScript
+          Neovim 0.13 React + TypeScript
         </h1>
         <p className="mt-2 text-slate-400">
           Tailwind CSS & TypeScript LSP Integration

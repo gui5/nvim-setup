@@ -89,7 +89,7 @@ return {
             { "<leader>fq", "<cmd>Telescope quickfix<CR>", desc = "Find: Quickfix Items" },
             { "<leader>fr", "<cmd>Telescope resume<CR>", desc = "Find: Resume Last Search" },
             { "<leader>fk", "<cmd>Telescope keymaps<CR>", desc = "Find: Keymaps Discovery" },
-            { "<leader>fc", "<cmd>Telescope commands<CR>", desc = "Find: Available Commands" },
+            { "<leader>fC", "<cmd>Telescope commands<CR>", desc = "Find: Available Commands" },
             { "<leader>fh", "<cmd>Telescope help_tags<CR>", desc = "Find: Neovim Help Tags" },
         },
         config = function()

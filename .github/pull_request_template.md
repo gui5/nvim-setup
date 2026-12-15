@@ -10,7 +10,7 @@
 - [ ] 🔧 Tooling / Build / CI configuration
 
 ## Verification & Testing
-- [ ] Tested with Neovim 0.12 (`nvim --version`)
+- [ ] Tested with Neovim 0.13 (`nvim --version`)
 - [ ] Tested with `./setup.sh`
 - [ ] Verified clean `:checkhealth` with 0 errors
 - [ ] Tested on Operating System:
